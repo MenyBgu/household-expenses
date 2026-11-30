@@ -13,17 +13,6 @@ export function formatDate(value: string) {
   return format(parseISO(value), "dd.MM.yyyy", { locale: he });
 }
 
-export function monthLabel(date = new Date()) {
-  return new Intl.DateTimeFormat("he-IL", {
-    month: "long",
-    year: "numeric",
-  }).format(date);
-}
-
-export function isoMonth(date = new Date()) {
-  return format(date, "yyyy-MM");
-}
-
 export function monthBounds(month: string) {
   const date = parseISO(`${month}-01`);
   const start = startOfMonth(date);

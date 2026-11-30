@@ -1,4 +1,4 @@
-import type { Category, Expense, Household, MonthlyDraft } from "@/lib/types";
+import type { Category, Expense, Household } from "@/lib/types";
 
 export const demoHousehold: Household = {
   id: "demo-household",
@@ -119,15 +119,3 @@ export const demoExpenses: Expense[] = [
     category: demoCategories.find((category) => category.id === "health"),
   },
 ];
-
-export const emptyDemoDraft: MonthlyDraft = {
-  id: "demo-draft",
-  household_id: demoHousehold.id,
-  created_by: demoUser,
-  month: 11,
-  year: 2026,
-  status: "draft",
-  draft_data: { rows: [] },
-  version: 1,
-  updated_at: new Date().toISOString(),
-};

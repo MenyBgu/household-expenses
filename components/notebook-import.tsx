@@ -37,6 +37,14 @@ export function NotebookImport({ categories, initialMonth, destination, onConfir
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [yearDraft, setYearDraft] = useState(initialMonth.slice(0, 4));
+
+  // Let the user clear and retype the year; only a complete valid year changes the import month.
+  function changeYear(value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 4);
+    setYearDraft(digits);
+    if (/^(20\d{2}|2100)$/.test(digits)) setMonth(`${digits}-01`);
+  }
 
   useEffect(() => {
     return () => {
@@ -106,6 +114,7 @@ export function NotebookImport({ categories, initialMonth, destination, onConfir
         const summary = parseAnnualSummary(annualLines, year);
         const otherCategory = categories.find((category) => category.name === "אחר") ?? categories[0];
         setMonth(`${summary.year}-01`);
+        setYearDraft(String(summary.year));
         setExtractedText(annualLines.map((line) => line.text).join("\n"));
         setRows(annualSummaryToRows(summary, otherCategory?.id ?? ""));
       } else {
@@ -189,9 +198,9 @@ export function NotebookImport({ categories, initialMonth, destination, onConfir
           <label>
             {isAnnual ? "השנה שאליה שייך הסיכום" : "החודש שאליו שייכת התמונה"}
             {isAnnual ? (
-              <input type="number" min="2000" max="2100" value={month.split("-")[0]} onChange={(event) => setMonth(`${event.target.value}-01`)} />
+              <input type="number" min="2000" max="2100" value={yearDraft} onChange={(event) => changeYear(event.target.value)} onBlur={() => setYearDraft(month.slice(0, 4))} />
             ) : (
-              <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+              <input type="month" value={month} onChange={(event) => { if (/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(event.target.value)) setMonth(event.target.value); }} />
             )}
           </label>
           <div className="upload-dropzone">

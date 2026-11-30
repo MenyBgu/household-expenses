@@ -45,18 +45,6 @@ export type DraftRow = {
   error?: string;
 };
 
-export type MonthlyDraft = {
-  id: string;
-  household_id: string;
-  created_by: string;
-  month: number;
-  year: number;
-  status: "draft" | "committed";
-  draft_data: { rows: DraftRow[] };
-  version: number;
-  updated_at: string;
-};
-
 export type Household = {
   id: string;
   name: string;

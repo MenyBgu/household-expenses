@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 import { demoCategories, demoExpenses, demoHousehold } from "@/lib/demo-data";
 import { BrandLogo, HouseholdIllustration } from "@/components/brand";
+import { AppPromo } from "@/components/app-promo";
 import { NotebookImport } from "@/components/notebook-import";
 import { suggestCategory } from "@/lib/notebook-import";
 import { formatCurrency, formatDate, monthTitle, nextIsoMonth, percentChange, previousIsoMonth } from "@/lib/format";
@@ -54,7 +55,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Category, DraftRow, Expense, Household } from "@/lib/types";
 import { draftRowSchema, expenseSchema, householdSchema } from "@/lib/validation";
 
-type View = "dashboard" | "expenses" | "monthly" | "photo" | "drafts" | "settings";
+type View = "dashboard" | "expenses" | "monthly" | "photo" | "settings";
 
 type YearlyTotal = {
   year: number;
@@ -685,7 +686,7 @@ function Dashboard({
   return (
     <section className="content-section">
       <div className="section-heading">
-        <div><p className="eyebrow">{range === "month" ? monthTitle(selectedMonth) : `סיכום שנת ${selectedYear}`}</p><h1>שלום, בואו נעשה סדר</h1><p className="muted">{range === "month" ? "זו תמונת המצב של ההוצאות שלכם החודש." : "מבט פשוט על המגמות וההוצאות לאורך השנה."}</p></div>
+        <div><p className="eyebrow">{range === "month" ? monthTitle(selectedMonth) : `סיכום שנת ${selectedYear}`}</p><h1>שלום, בואו נעשה סדר</h1></div>
         <button className="primary-button" onClick={onAdd}><Plus size={18} /> הוספת הוצאה</button>
       </div>
       <div className="analytics-toolbar">
@@ -697,8 +698,8 @@ function Dashboard({
           <div className="month-navigation">
             <button className="icon-button" onClick={() => onMonthChange(previousIsoMonth(selectedMonth))} aria-label="חודש קודם"><ChevronRight size={18} /></button>
             <strong>{monthTitle(selectedMonth)}</strong>
-            <input type="month" value={selectedMonth} onChange={(event) => onMonthChange(event.target.value)} aria-label="בחירת חודש לניתוח" />
             <button className="icon-button" onClick={() => onMonthChange(nextIsoMonth(selectedMonth))} aria-label="חודש הבא"><ChevronLeft size={18} /></button>
+            <label className="month-jump" title="מעבר לחודש אחר"><CalendarDays size={18} /><input type="month" value={selectedMonth} onChange={(event) => onMonthChange(event.target.value)} aria-label="בחירת חודש לניתוח" /></label>
           </div>
         )}
         {range === "year" && <label className="year-picker"><span>שנה</span><input type="number" min="2000" max="2100" value={yearDraft} onChange={(event) => {
@@ -719,16 +720,15 @@ function Dashboard({
             <StatCard title="הוצאות החודש" value={formatCurrency(total)} helper={`${monthExpenses.length} הוצאות`} icon={<Wallet size={20} />} />
             <StatCard title="לעומת החודש הקודם" value={change === null ? "אין נתונים" : `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`} helper={previousTotal ? formatCurrency(previousTotal) : "לא קיימים נתוני השוואה"} icon={change !== null && change >= 0 ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />} tone={change !== null && change > 0 ? "orange" : "green"} />
             <StatCard title="הקטגוריה הגדולה" value={largest?.name ?? "אין עדיין"} helper={largest ? formatCurrency(largest.amount) : "הוסיפו הוצאה כדי לראות"} icon={<BarChart3 size={20} />} tone="purple" />
-            <StatCard title="הוצאות היסטוריות" value={String(monthExpenses.filter((expense) => expense.is_historical).length)} helper="הועברו מהמחברת" icon={<FileText size={20} />} tone="blue" />
             <StatCard title="סך כל ההוצאות" value={displayedAllTimeTotal === null ? "לא זמין" : formatCurrency(displayedAllTimeTotal)} helper="מצטבר מכל השנים" icon={<Wallet size={20} />} tone="blue" />
           </div>
           <div className="dashboard-grid">
             <article className="panel chart-panel">
-              <div className="panel-heading"><div><h2>קצב ההוצאות</h2><p className="muted">סכום לפי יום בחודש</p></div><BarChart3 size={20} className="muted-icon" /></div>
+              <div className="panel-heading"><div><h2>קצב ההוצאות</h2><p className="muted">סכום לפי יום בחודש</p></div></div>
               {dailyTotals.length ? <div className="chart-box"><ResponsiveContainer width="100%" height="100%"><LineChart data={dailyTotals} margin={{ top: 8, right: 8, left: 4, bottom: 4 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="day" stroke="var(--muted)" fontSize={11} /><YAxis stroke="var(--muted)" fontSize={11} tickFormatter={(value) => `${value} ₪`} /><Tooltip formatter={(value) => formatCurrency(Number(value))} labelFormatter={(label) => `יום ${label}`} /><Line type="monotone" dataKey="amount" name="הוצאות" stroke="#3b5ccc" strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 5 }} /></LineChart></ResponsiveContainer></div> : <div className="empty-state"><BarChart3 size={30} /><p>עדיין אין נתונים להצגת המגמה.</p></div>}
             </article>
             <article className="panel chart-panel">
-              <div className="panel-heading"><div><h2>התפלגות לפי קטגוריה</h2><p className="muted">החודש הנבחר</p></div><BarChart3 size={20} className="muted-icon" /></div>
+              <div className="panel-heading"><div><h2>התפלגות לפי קטגוריה</h2><p className="muted">החודש הנבחר</p></div></div>
               {byCategory.length ? <div className="chart-box"><ResponsiveContainer width="100%" height="100%"><BarChart data={byCategory} layout="vertical" margin={{ top: 4, right: 8, left: 4, bottom: 4 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" /><XAxis type="number" tickFormatter={(value) => `${value} ₪`} stroke="var(--muted)" fontSize={11} /><YAxis type="category" dataKey="name" width={105} stroke="var(--muted)" fontSize={11} /><Tooltip formatter={(value) => formatCurrency(Number(value))} /><Bar dataKey="amount" name="סכום" radius={[0, 5, 5, 0]}>{byCategory.map((entry) => <Cell key={entry.name} fill={entry.color} />)}</Bar></BarChart></ResponsiveContainer></div> : <div className="empty-state"><BarChart3 size={30} /><p>עדיין אין מספיק נתונים להצגת הגרף.</p></div>}
             </article>
           </div>
@@ -740,23 +740,22 @@ function Dashboard({
             <StatCard title={`סך הוצאות ${selectedYear}`} value={formatCurrency(annualTotal)} helper={`${yearExpenses.length} הוצאות`} icon={<Wallet size={20} />} />
             <StatCard title="ממוצע לחודש פעיל" value={annualAverage.length ? formatCurrency(annualTotal / annualAverage.length) : "אין נתונים"} helper={`${annualAverage.length} חודשים עם הוצאות`} icon={<BarChart3 size={20} />} tone="green" />
             <StatCard title="החודש היקר ביותר" value={highestMonth?.amount ? highestMonth.label : "אין עדיין"} helper={highestMonth?.amount ? formatCurrency(highestMonth.amount) : "הוסיפו הוצאות כדי לראות"} icon={<ArrowUpRight size={20} />} tone="orange" />
-            <StatCard title="קטגוריה מובילה" value={annualByCategory[0]?.name ?? "אין עדיין"} helper={annualByCategory[0] ? formatCurrency(annualByCategory[0].amount) : "אין נתונים"} icon={<BarChart3 size={20} />} tone="purple" />
             <StatCard title="סך כל ההוצאות" value={displayedAllTimeTotal === null ? "לא זמין" : formatCurrency(displayedAllTimeTotal)} helper="מצטבר מכל השנים" icon={<Wallet size={20} />} tone="blue" />
           </div>
           <div className="dashboard-grid">
             <article className="panel chart-panel">
-              <div className="panel-heading"><div><h2>מגמת ההוצאות השנתית</h2><p className="muted">{selectedYear}, לפי חודש</p></div><BarChart3 size={20} className="muted-icon" /></div>
+              <div className="panel-heading"><div><h2>מגמת ההוצאות השנתית</h2><p className="muted">{selectedYear}, לפי חודש</p></div></div>
               <div className="chart-box"><ResponsiveContainer width="100%" height="100%"><BarChart data={annualTotals} margin={{ top: 8, right: 8, left: 4, bottom: 4 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="label" stroke="var(--muted)" fontSize={11} /><YAxis stroke="var(--muted)" fontSize={11} tickFormatter={(value) => `${value} ₪`} /><Tooltip formatter={(value) => formatCurrency(Number(value))} /><Bar dataKey="amount" name="סכום" fill="#3b5ccc" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>
             </article>
             <article className="panel chart-panel">
-              <div className="panel-heading"><div><h2>הקטגוריות המובילות</h2><p className="muted">סיכום שנתי</p></div><BarChart3 size={20} className="muted-icon" /></div>
+              <div className="panel-heading"><div><h2>הקטגוריות המובילות</h2><p className="muted">סיכום שנתי</p></div></div>
               {annualByCategory.length ? <div className="chart-box"><ResponsiveContainer width="100%" height="100%"><BarChart data={annualByCategory} layout="vertical" margin={{ top: 4, right: 8, left: 4, bottom: 4 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" /><XAxis type="number" tickFormatter={(value) => `${value} ₪`} stroke="var(--muted)" fontSize={11} /><YAxis type="category" dataKey="name" width={105} stroke="var(--muted)" fontSize={11} /><Tooltip formatter={(value) => formatCurrency(Number(value))} /><Bar dataKey="amount" name="סכום" radius={[0, 5, 5, 0]}>{annualByCategory.map((entry) => <Cell key={entry.name} fill={entry.color} />)}</Bar></BarChart></ResponsiveContainer></div> : <div className="empty-state"><BarChart3 size={30} /><p>עדיין אין מספיק נתונים להצגת הסיכום השנתי.</p></div>}
             </article>
           </div>
           <article className="panel chart-panel annual-comparison-panel">
             <div className="panel-heading">
               <div><h2>השוואת הוצאות בין שנים</h2><p className="muted">עד 10 שנים רצופות, לפי השנה שנבחרה</p></div>
-              <BarChart3 size={20} className="muted-icon" />
+              
             </div>
             <div className="year-comparison-toolbar">
               <button className="icon-button" type="button" onClick={() => onYearWindowStart(comparisonStart - 10)} disabled={!hasPreviousComparisonWindow} aria-label="שנים קודמות"><ChevronRight size={18} /></button>
@@ -770,15 +769,11 @@ function Dashboard({
           <div className="insight"><Sparkles size={19} /><span>{annualTotal ? `בשנת ${selectedYear} נרשמו ${yearExpenses.length} הוצאות בסכום כולל של ${formatCurrency(annualTotal)}.` : "עדיין אין הוצאות לשנה הזו. אפשר לבחור שנה אחרת או להוסיף הוצאה."}</span></div>
         </>
       )}
-      <article className="panel quick-actions-panel">
-        <div className="panel-heading"><div><h2>פעולות מהירות</h2><p className="muted">הדרך הקלה להמשיך</p></div><Sparkles size={20} className="muted-icon" /></div>
-        <div className="quick-actions">
-          <button onClick={onAdd}><Receipt size={19} /><span><strong>הוצאה בודדת</strong><small>רישום מהיר של הוצאה</small></span><ChevronLeft size={17} /></button>
-          <button onClick={() => onNavigate("monthly")}><FileText size={19} /><span><strong>הזנת חודש שלם</strong><small>העברת הוצאות מהמחברת</small></span><ChevronLeft size={17} /></button>
-          <button onClick={onAnnualPhoto}><CalendarDays size={19} /><span><strong>סיכום שנתי מתמונה</strong><small>הזנת סכום לכל חודש בשנה</small></span><ChevronLeft size={17} /></button>
-          <button onClick={() => onNavigate("expenses")}><Search size={19} /><span><strong>חיפוש הוצאות</strong><small>מציאת הוצאה לפי עסק או קטגוריה</small></span><ChevronLeft size={17} /></button>
-        </div>
-      </article>
+      <div className="quick-actions" aria-label="פעולות מהירות">
+        <button type="button" onClick={() => onNavigate("monthly")}><FileText size={17} /> הזנת חודש שלם</button>
+        <button type="button" onClick={onAnnualPhoto}><ImagePlus size={17} /> סיכום שנתי מתמונה</button>
+        <button type="button" onClick={() => onNavigate("expenses")}><Search size={17} /> חיפוש הוצאות</button>
+      </div>
     </section>
   );
 }
@@ -961,7 +956,7 @@ function SettingsView({
           <h1>הגדרות</h1>
           <p className="muted">דברים בסיסיים בלבד, כדי שהמערכת תישאר ברורה ומהירה.</p>
         </div>
-        <Settings size={28} className="muted-icon" />
+        
       </div>
       <form className="form-card settings-card" onSubmit={save}>
         <div className="panel-heading"><div><h2>הפרטים שלי</h2><p className="muted">השם שיופיע בתוך האפליקציה.</p></div></div>
@@ -1023,6 +1018,13 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   const [draftRows, setDraftRows] = useState<DraftRow[]>([]);
   const [draftMonth, setDraftMonth] = useState(initialMonth);
   const [dashboardMonth, setDashboardMonth] = useState(initialMonth);
+  // Native month inputs briefly emit an empty or partial value while typing; ignore those.
+  const changeDashboardMonth = useCallback((value: string) => {
+    if (/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(value)) setDashboardMonth(value);
+  }, []);
+  const changeDraftMonth = useCallback((value: string) => {
+    if (/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(value)) setDraftMonth(value);
+  }, []);
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>("month");
   const [yearWindowStart, setYearWindowStart] = useState(Number(initialMonth.slice(0, 4)) - 4);
   const [expensesDateFilter, setExpensesDateFilter] = useState("");
@@ -1060,7 +1062,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
           yearWindowStart?: number;
           expensesDateFilter?: string;
         };
-        if (parsed.view && ["dashboard", "expenses", "monthly", "drafts", "settings"].includes(parsed.view)) {
+        if (parsed.view && ["dashboard", "expenses", "monthly", "settings"].includes(parsed.view)) {
           // Restore the screen context, but never restore an in-progress photo or modal.
           // eslint-disable-next-line react-hooks/set-state-in-effect
           setView(parsed.view);
@@ -1629,10 +1631,8 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
 
   async function saveDraft() {
     if (!household) return;
-    if (demoMode) {
-      window.localStorage.setItem("household-expenses-demo-draft", JSON.stringify({ rows: draftRows }));
-      return;
-    }
+    // In demo mode the draft is already persisted together with the rest of the demo data.
+    if (demoMode) return;
     if (!supabase || !userId) return;
     const payload = {
       household_id: household.id,
@@ -1679,11 +1679,6 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
       } as Expense));
       setExpenses((items) => [...created, ...items]);
       setDraftRows(invalidRows);
-      if (invalidRows.length) {
-        window.localStorage.setItem("household-expenses-demo-draft", JSON.stringify({ rows: invalidRows }));
-      } else {
-        window.localStorage.removeItem("household-expenses-demo-draft");
-      }
       return invalidRows.length;
     }
     if (!supabase) throw new Error("חיבור Supabase אינו מוגדר");
@@ -1727,12 +1722,11 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   if (loading) return <main className="login-page"><div className="loading-state"><div className="spinner" /><p>טוען את נתוני משק הבית...</p></div></main>;
   if (!household) return <Onboarding onCreate={createHousehold} displayName={displayName || displayNameFromEmail(userEmail)} demoMode={demoMode} />;
 
-  const currentView = view === "dashboard" ? <Dashboard expenses={expenses} categories={categories} selectedMonth={dashboardMonth} onMonthChange={setDashboardMonth} range={dashboardRange} onRangeChange={setDashboardRange} yearWindowStart={yearWindowStart} onYearWindowStart={setYearWindowStart} onAdd={() => openExpenseForm("dashboard")} onNavigate={setView} onAnnualPhoto={() => openPhoto("annual", "dashboard")} allTimeTotal={allTimeTotal} yearlyTotals={yearlyTotals} /> :
+  const currentView = view === "dashboard" ? <Dashboard expenses={expenses} categories={categories} selectedMonth={dashboardMonth} onMonthChange={changeDashboardMonth} range={dashboardRange} onRangeChange={setDashboardRange} yearWindowStart={yearWindowStart} onYearWindowStart={setYearWindowStart} onAdd={() => openExpenseForm("dashboard")} onNavigate={setView} onAnnualPhoto={() => openPhoto("annual", "dashboard")} allTimeTotal={allTimeTotal} yearlyTotals={yearlyTotals} /> :
     view === "expenses" ? <ExpensesView expenses={expenses} categories={categories} dateFilter={expensesDateFilter} onDateFilterChange={setExpensesDateFilter} onAdd={() => openExpenseForm("expenses")} onEdit={(expense) => { setEditingExpense(expense); setNewExpensePrefill(null); setExpenseFormReturnView("expenses"); setShowExpenseForm(true); }} onDuplicate={duplicateExpense} onDelete={deleteExpense} onDeleteMany={deleteExpenses} /> :
-    view === "monthly" ? <MonthlyEntry rows={draftRows} categories={categories} expenses={expenses} month={draftMonth} onMonthChange={setDraftMonth} onChange={updateRow} onSaveDraft={saveDraft} onCommit={commitDraft} onAddRow={() => setDraftRows((rows) => [...rows, makeNewRow(categories[0]?.id, `${draftMonth}-01`)])} onDeleteRow={(id) => setDraftRows((rows) => rows.filter((row) => row.id !== id))} /> :
+    view === "monthly" ? <MonthlyEntry rows={draftRows} categories={categories} expenses={expenses} month={draftMonth} onMonthChange={changeDraftMonth} onChange={updateRow} onSaveDraft={saveDraft} onCommit={commitDraft} onAddRow={() => setDraftRows((rows) => [...rows, makeNewRow(categories[0]?.id, `${draftMonth}-01`)])} onDeleteRow={(id) => setDraftRows((rows) => rows.filter((row) => row.id !== id))} /> :
     view === "photo" ? <NotebookImport categories={categories} initialMonth={photoReturnView === "monthly" ? draftMonth : dashboardMonth} destination={photoDestination} onConfirm={acceptNotebookRows} onSwitchMode={(destination) => setPhotoDestination(destination)} onCancel={() => setView(photoReturnView)} /> :
-    view === "settings" ? <SettingsView household={household} categories={categories} displayName={accountDisplayName} canManageHousehold={household.role === "admin"} sharingAvailable={supabaseConfigured} onSave={saveSettings} onInvite={inviteMember} onToggleCategory={toggleCategory} /> :
-    <section className="content-section"><div className="section-heading"><div><p className="eyebrow">שמירה להמשך</p><h1>טיוטות חודשיות</h1><p className="muted">הטיוטות נשמרות כדי שאפשר יהיה להמשיך מאוחר יותר.</p></div></div><div className="empty-state"><FileText size={30} /><h3>טיוטה חדשה מתחילה במסך הזנת חודש</h3><button className="primary-button" onClick={() => setView("monthly")}>פתיחת הזנה חודשית</button></div></section>;
+    <SettingsView household={household} categories={categories} displayName={accountDisplayName} canManageHousehold={household.role === "admin"} sharingAvailable={supabaseConfigured} onSave={saveSettings} onInvite={inviteMember} onToggleCategory={toggleCategory} />;
   const expenseFormInitial = editingExpense
     ? {
         merchant_name: editingExpense.merchant_name ?? "",
@@ -1757,7 +1751,6 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
           <button className={view === "expenses" ? "active" : ""} onClick={() => setView("expenses")}><Receipt size={18} /> הוצאות</button>
           <button className={view === "monthly" ? "active" : ""} onClick={() => setView("monthly")}><FileText size={18} /> הזנת חודש שלם</button>
           <button className={view === "photo" ? "active" : ""} onClick={() => openPhoto("monthly")}><ImagePlus size={18} /> הזנה מתמונה</button>
-          <button className={view === "drafts" ? "active" : ""} onClick={() => setView("drafts")}><CalendarDays size={18} /> טיוטות</button>
           <button className={view === "settings" ? "active" : ""} onClick={() => setView("settings")}><Settings size={18} /> הגדרות</button>
         </nav>
         {supabaseConfigured && (
@@ -1782,7 +1775,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
             </button>
           ))}
         </nav>
-        <div className="top-banner">{demoMode ? <><CircleHelp size={16} /><span>מצב הדגמה פעיל. הנתונים נשמרים בדפדפן הזה בלבד.</span></> : <><Check size={16} /><span>הנתונים מחוברים למסד הנתונים המאובטח של משק הבית.</span></>}</div>
+        {demoMode && <div className="top-banner"><CircleHelp size={16} /><span>מצב הדגמה פעיל. הנתונים נשמרים בדפדפן הזה בלבד.</span></div>}
         {authError && <div className="notice danger-notice"><X size={18} />{authError}</div>}
         {currentView}
         {undoDeleteState && (
@@ -1791,6 +1784,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
             <button type="button" onClick={restoreDeletedExpenses}>ביטול</button>
           </div>
         )}
+        <AppPromo />
         <footer className="app-footer">© כל הזכויות שמורות למני בוגנים</footer>
       </main>
       {showExpenseForm && <div className="modal-backdrop"><div className="modal-card"><ExpenseForm key={editingExpense?.id ?? `new-${expenseFormKey}`} categories={categories} initial={expenseFormInitial} editingId={editingExpense?.id} onCancel={() => { setShowExpenseForm(false); setEditingExpense(null); setNewExpensePrefill(null); }} onPhoto={() => { setShowExpenseForm(false); setEditingExpense(null); setNewExpensePrefill(null); openPhoto("expense", expenseFormReturnView); }} onSave={saveExpense} /></div></div>}

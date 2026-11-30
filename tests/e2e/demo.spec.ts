@@ -50,6 +50,26 @@ test.describe("מצב הדגמה", () => {
     await expect(page.getByText("השוואת הוצאות בין שנים")).toBeVisible();
   });
 
+  test("מציג פרסומת מתחלפת לאפליקציות האחרות עם קישורים תקינים", async ({ page }) => {
+    await page.goto("/");
+    const promo = page.getByRole("complementary", { name: "עוד אפליקציות מבית מני בוגנים" });
+    await expect(promo).toBeVisible();
+    await expect(promo.locator('[data-promo="nakili"]')).toHaveAttribute("href", "https://nakili-six.vercel.app");
+    await expect(promo.locator('[data-promo="meny-stocks"]')).toHaveAttribute("href", "https://meny-stock-desktop.vercel.app");
+    await expect(promo.locator('[data-promo="nakili"]')).toHaveClass(/active/);
+    await promo.getByRole("button", { name: "הצג את Meny Stocks" }).click();
+    await expect(promo.locator('[data-promo="meny-stocks"]')).toHaveClass(/active/);
+  });
+
+  test("מתעלם מערך חודש ריק ולא מאבד את החודש שנבחר", async ({ page }) => {
+    await page.goto("/");
+    const monthPicker = page.getByRole("textbox", { name: "בחירת חודש לניתוח" });
+    await monthPicker.fill("2025-03");
+    await expect(page.getByText("מרץ 2025").first()).toBeVisible();
+    await monthPicker.fill("");
+    await expect(page.getByText("מרץ 2025").first()).toBeVisible();
+  });
+
   test("מאפשר לשנות שנה בתצוגה שנתית בלי לקרוס", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("tab", { name: "שנתי" }).click();
