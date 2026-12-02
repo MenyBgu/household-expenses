@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, monthBounds, percentChange, previousIsoMonth } from "@/lib/format";
+import { formatCurrency, longHebrewDate, monthBounds, percentChange, previousIsoMonth } from "@/lib/format";
 
 describe("formatCurrency", () => {
   it("formats Israeli shekels without floating point noise", () => {
@@ -26,5 +26,14 @@ describe("חודשי דיווח", () => {
 
   it("מטפל גם במעבר בין שנים", () => {
     expect(previousIsoMonth("2026-01")).toBe("2025-12");
+  });
+});
+
+describe("longHebrewDate", () => {
+  it("writes the weekday and full date in Hebrew", () => {
+    const text = longHebrewDate("2026-12-02");
+    expect(text).toContain("רביעי");
+    expect(text).toContain("2026");
+    expect(text).toContain("בדצמבר");
   });
 });

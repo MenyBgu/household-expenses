@@ -125,10 +125,28 @@ test.describe("מצב הדגמה", () => {
     await expect(page.getByRole("heading", { name: "צילום דף הוצאות" })).toBeVisible();
   });
 
+  test("מסך ההוצאות נפתח תמיד על החודש הנוכחי והבית מציג את תאריך היום", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText(/^\s*היום, יום/)).toBeVisible();
+    const currentMonth = await page.evaluate(() => {
+      const today = new Date();
+      return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    });
+    await page.getByRole("button", { name: "הוצאות" }).first().click();
+    const monthFilter = page.getByRole("textbox", { name: "סינון לפי חודש" });
+    await expect(monthFilter).toHaveValue(currentMonth);
+    await monthFilter.fill("2025-05");
+    await page.getByRole("button", { name: "בית" }).first().click();
+    await page.getByRole("button", { name: "הוצאות" }).first().click();
+    await expect(monthFilter).toHaveValue(currentMonth);
+  });
+
   test("מאפשר לבחור כמה הוצאות למחיקה מרוכזת", async ({ page }) => {
     await page.goto("/");
 
     await page.getByRole("button", { name: "הוצאות" }).first().click();
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-11");
+    await page.getByRole("button", { name: "בחירה", exact: true }).click();
     await page.getByRole("checkbox", { name: "בחירת כל ההוצאות המוצגות" }).check();
     await expect(page.getByRole("button", { name: "מחיקת ההוצאות שנבחרו" })).toBeVisible();
   });
@@ -140,9 +158,9 @@ test.describe("מצב הדגמה", () => {
       const today = new Date();
       return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
     });
-    await page.locator(".filters-bar input[type='month']").fill("2025-05");
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2025-05");
     await page.getByRole("button", { name: "החודש הנוכחי" }).click();
-    await expect(page.locator(".filters-bar input[type='month']")).toHaveValue(currentMonth);
+    await expect(page.getByRole("textbox", { name: "סינון לפי חודש" })).toHaveValue(currentMonth);
     await page.getByRole("button", { name: "הוספת הוצאה" }).first().click();
     await page.getByLabel("שם העסק").fill("בדיקת הוספה מהירה");
     await page.getByLabel("סכום").fill("10");
@@ -157,7 +175,7 @@ test.describe("מצב הדגמה", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "הוצאות" }).first().click();
 
-    const monthFilter = page.locator(".filters-bar input[type='month']");
+    const monthFilter = page.getByRole("textbox", { name: "סינון לפי חודש" });
     await monthFilter.fill("2026-11");
     await page.getByRole("button", { name: "עריכת הוצאה" }).first().click();
     await page.getByLabel("שם העסק").fill("עסק מעודכן");
@@ -186,6 +204,7 @@ test.describe("מצב הדגמה", () => {
   test("מאפשר לשכפל הוצאה ולבטל מחיקה", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "הוצאות" }).first().click();
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-11");
     await page.getByRole("button", { name: "שכפול הוצאה" }).first().click();
     await expect(page.getByLabel("שם העסק")).toHaveValue("רמי לוי");
     await page.getByRole("button", { name: "ביטול" }).click();

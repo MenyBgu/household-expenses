@@ -35,6 +35,7 @@ import {
   ImagePlus,
   LogIn,
   LogOut,
+  Pencil,
   Plus,
   Receipt,
   Search,
@@ -49,7 +50,7 @@ import { BrandLogo, HouseholdIllustration } from "@/components/brand";
 import { AppPromo } from "@/components/app-promo";
 import { NotebookImport } from "@/components/notebook-import";
 import { suggestCategory } from "@/lib/notebook-import";
-import { formatCurrency, formatDate, monthTitle, nextIsoMonth, percentChange, previousIsoMonth } from "@/lib/format";
+import { formatCurrency, formatDate, longHebrewDate, monthTitle, nextIsoMonth, percentChange, previousIsoMonth } from "@/lib/format";
 import { splitMoney, sumMoney } from "@/lib/money";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Category, DraftRow, Expense, Household } from "@/lib/types";
@@ -584,6 +585,7 @@ function MonthlyEntry({
 }
 
 function Dashboard({
+  today,
   expenses,
   categories,
   selectedMonth,
@@ -598,6 +600,7 @@ function Dashboard({
   allTimeTotal,
   yearlyTotals,
 }: {
+  today: string;
   expenses: Expense[];
   categories: Category[];
   selectedMonth: string;
@@ -686,7 +689,7 @@ function Dashboard({
   return (
     <section className="content-section">
       <div className="section-heading">
-        <div><p className="eyebrow">{range === "month" ? monthTitle(selectedMonth) : `סיכום שנת ${selectedYear}`}</p><h1>שלום, בואו נעשה סדר</h1></div>
+        <div><p className="eyebrow">{range === "month" ? monthTitle(selectedMonth) : `סיכום שנת ${selectedYear}`}</p><h1>שלום, בואו נעשה סדר</h1><p className="today-line"><CalendarDays size={15} /> היום, {longHebrewDate(today)}</p></div>
         <button className="primary-button" onClick={onAdd}><Plus size={18} /> הוספת הוצאה</button>
       </div>
       <div className="analytics-toolbar">
@@ -801,7 +804,10 @@ function ExpensesView({
 }) {
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const currentMonth = localTodayIso().slice(0, 7);
+  const baseMonth = dateFilter || currentMonth;
   const filtered = expenses.filter((expense) => {
     const text = `${expense.merchant_name ?? ""} ${expense.description ?? ""}`.toLowerCase();
     return (!query || text.includes(query.toLowerCase())) &&
@@ -810,8 +816,8 @@ function ExpensesView({
   });
   const total = sumMoney(filtered.map((expense) => expense.amount));
   const allSelected = filtered.length > 0 && filtered.every((expense) => selectedIds.has(expense.id));
-  const currentMonth = localTodayIso().slice(0, 7);
-  const activeCategoryName = categories.find((category) => category.id === categoryFilter)?.name;
+  const periodLabel = dateFilter ? monthTitle(dateFilter) : "כל החודשים";
+  const hasExtraFilters = Boolean(query || categoryFilter);
 
   function toggleSelected(id: string) {
     setSelectedIds((current) => {
@@ -826,44 +832,104 @@ function ExpensesView({
     setSelectedIds(allSelected ? new Set() : new Set(filtered.map((expense) => expense.id)));
   }
 
+  function toggleSelectMode() {
+    setSelectMode((current) => !current);
+    setSelectedIds(new Set());
+  }
+
   async function deleteSelected() {
     const ids = [...selectedIds].filter((id) => filtered.some((expense) => expense.id === id));
     if (!ids.length) return;
     if (!window.confirm(`למחוק ${ids.length} הוצאות? הן יוסרו מהרשימה ומהסטטיסטיקות.`)) return;
     await onDeleteMany(ids);
     setSelectedIds(new Set());
+    setSelectMode(false);
   }
 
   return (
     <section className="content-section">
-      <div className="section-heading"><div><p className="eyebrow">כל הנתונים במקום אחד</p><h1>הוצאות</h1><div className="results-summary" role="status"><strong>{filtered.length} תוצאות</strong><span>{formatCurrency(total)}</span><span>·</span><span>{dateFilter ? monthTitle(dateFilter) : "כל החודשים"}</span>{activeCategoryName && <><span>·</span><span>{activeCategoryName}</span></>}{query && <><span>·</span><span>חיפוש: {query}</span></>}</div></div><button className="primary-button" onClick={onAdd}><Plus size={18} /> הוספת הוצאה</button></div>
+      <div className="section-heading">
+        <div><p className="eyebrow">כל הנתונים במקום אחד</p><h1>הוצאות</h1></div>
+        <button className="primary-button" onClick={onAdd}><Plus size={18} /> הוספת הוצאה</button>
+      </div>
+
+      <div className="expenses-month-bar">
+        <div className="month-navigation">
+          <button className="icon-button" type="button" onClick={() => onDateFilterChange(previousIsoMonth(baseMonth))} aria-label="חודש קודם"><ChevronRight size={18} /></button>
+          <strong>{periodLabel}</strong>
+          <button className="icon-button" type="button" onClick={() => onDateFilterChange(nextIsoMonth(baseMonth))} aria-label="חודש הבא"><ChevronLeft size={18} /></button>
+          <label className="month-jump" title="מעבר לחודש אחר"><CalendarDays size={18} /><input type="month" value={dateFilter} onChange={(event) => { if (/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(event.target.value)) onDateFilterChange(event.target.value); }} aria-label="סינון לפי חודש" /></label>
+        </div>
+        <div className="month-shortcuts">
+          {dateFilter !== currentMonth && <button type="button" onClick={() => onDateFilterChange(currentMonth)}>החודש הנוכחי</button>}
+          {dateFilter && <button type="button" onClick={() => onDateFilterChange("")}>כל החודשים</button>}
+        </div>
+      </div>
+
+      <div className="expenses-summary" role="status">
+        <div><span>{hasExtraFilters ? "סך התוצאות" : "סך ההוצאות"} · {periodLabel}</span><strong>{formatCurrency(total)}</strong></div>
+        <span className="expenses-count">{filtered.length} הוצאות</span>
+      </div>
+
       <div className="filters-bar">
-        <label className="search-field"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="חיפוש לפי עסק או תיאור" /></label>
-        <label className="filter-field"><span>חודש</span><input type="month" aria-label="סינון לפי חודש" value={dateFilter} onChange={(event) => onDateFilterChange(event.target.value)} /></label>
-        <label className="filter-field"><span>קטגוריה</span><select aria-label="סינון לפי קטגוריה" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="">כל הקטגוריות</option>{categories.filter((category) => category.is_active).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-        {(query || categoryFilter || dateFilter) && <button className="text-button" onClick={() => { setQuery(""); setCategoryFilter(""); onDateFilterChange(""); }}>ניקוי מסננים</button>}
+        <label className="search-field"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="חיפוש לפי עסק או תיאור" aria-label="חיפוש הוצאות" /></label>
+        <select className="category-filter" aria-label="סינון לפי קטגוריה" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+          <option value="">כל הקטגוריות</option>
+          {categories.filter((category) => category.is_active).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select>
+        {hasExtraFilters && <button className="text-button" type="button" onClick={() => { setQuery(""); setCategoryFilter(""); }}>ניקוי חיפוש</button>}
       </div>
-      <div className="month-shortcuts" aria-label="קיצורי חודשים">
-        {[
-          ["החודש הנוכחי", currentMonth],
-          ["החודש הקודם", previousIsoMonth(currentMonth)],
-          ["לפני חודשיים", previousIsoMonth(previousIsoMonth(currentMonth))],
-        ].map(([label, value]) => (
-          <button key={value} type="button" className={dateFilter === value ? "active" : ""} aria-pressed={dateFilter === value} onClick={() => onDateFilterChange(value)}>
-            {label}
-          </button>
-        ))}
-      </div>
+
       <div className="selection-toolbar">
-        <label className="checkbox-label"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="בחירת כל ההוצאות המוצגות" /><span>בחירת הכל</span></label>
-        {selectedIds.size > 0 && <><span className="small muted">{selectedIds.size} נבחרו</span><button className="danger-button" type="button" onClick={deleteSelected}>מחיקת ההוצאות שנבחרו</button></>}
+        <button className={`secondary-button select-toggle ${selectMode ? "active" : ""}`} type="button" aria-pressed={selectMode} onClick={toggleSelectMode}>
+          <Check size={16} /> {selectMode ? "סיום בחירה" : "בחירה"}
+        </button>
+        {selectMode && (
+          <>
+            <label className="checkbox-label"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="בחירת כל ההוצאות המוצגות" /><span>בחירת הכל</span></label>
+            {selectedIds.size > 0 && <><span className="small muted">{selectedIds.size} נבחרו</span><button className="danger-button" type="button" onClick={deleteSelected}>מחיקת ההוצאות שנבחרו</button></>}
+          </>
+        )}
       </div>
+
       <div className="expense-list">
         {filtered.map((expense) => {
           const expenseCategory = expense.category ?? categories.find((category) => category.id === expense.category_id);
-          return <article className={`expense-item ${selectedIds.has(expense.id) ? "selected" : ""}`} key={expense.id}><label className="expense-checkbox"><input type="checkbox" checked={selectedIds.has(expense.id)} onChange={() => toggleSelected(expense.id)} aria-label={`בחירת ${expense.merchant_name || expense.description || "הוצאה"}`} /></label><div className="expense-category-dot" style={{ backgroundColor: categoryColor(expenseCategory) }} /><div className="expense-main"><strong>{expense.merchant_name || expense.description}</strong><span>{expense.description && expense.merchant_name ? expense.description : expenseCategory?.name}</span>{scheduleLabel(expense.schedule_type ?? "none", expense.schedule_months) && <small>{scheduleLabel(expense.schedule_type ?? "none", expense.schedule_months)}</small>}</div><div className="expense-category">{expenseCategory?.name}</div><div className="expense-date">{formatDate(expense.expense_date)}</div><strong className="expense-amount">{formatCurrency(expense.amount, expense.currency)}</strong><div className="expense-actions"><button className="icon-button" onClick={() => onDuplicate(expense)} aria-label="שכפול הוצאה"><Copy size={16} /></button><button className="icon-button" onClick={() => onEdit(expense)} aria-label="עריכת הוצאה">✎</button><button className="icon-button danger-icon" onClick={() => onDelete(expense.id)} aria-label="מחיקת הוצאה"><Trash2 size={16} /></button></div></article>;
+          const title = expense.merchant_name || expense.description || expenseCategory?.name || "הוצאה";
+          const note = expense.merchant_name && expense.description && expense.description !== expense.merchant_name ? expense.description : "";
+          const schedule = scheduleLabel(expense.schedule_type ?? "none", expense.schedule_months);
+          return (
+            <article className={`expense-row ${selectedIds.has(expense.id) ? "selected" : ""}`} key={expense.id}>
+              {selectMode && <label className="expense-checkbox"><input type="checkbox" checked={selectedIds.has(expense.id)} onChange={() => toggleSelected(expense.id)} aria-label={`בחירת ${title}`} /></label>}
+              <span className="expense-bar" style={{ backgroundColor: categoryColor(expenseCategory) }} aria-hidden="true" />
+              <div className="expense-info">
+                <strong className="expense-title">{title}</strong>
+                <span className="expense-meta">
+                  {expenseCategory && <span className="category-chip" style={{ color: categoryColor(expenseCategory), backgroundColor: `color-mix(in srgb, ${categoryColor(expenseCategory)} 12%, transparent)` }}>{expenseCategory.name}</span>}
+                  <span>{formatDate(expense.expense_date)}</span>
+                </span>
+                {note && <span className="expense-note">{note}</span>}
+                {schedule && <span className="expense-note">{schedule}</span>}
+              </div>
+              <div className="expense-side">
+                <strong className="expense-amount">{formatCurrency(expense.amount, expense.currency)}</strong>
+                <div className="expense-actions">
+                  <button className="icon-button" onClick={() => onDuplicate(expense)} aria-label="שכפול הוצאה"><Copy size={16} /></button>
+                  <button className="icon-button" onClick={() => onEdit(expense)} aria-label="עריכת הוצאה"><Pencil size={16} /></button>
+                  <button className="icon-button danger-icon" onClick={() => onDelete(expense.id)} aria-label="מחיקת הוצאה"><Trash2 size={16} /></button>
+                </div>
+              </div>
+            </article>
+          );
         })}
-        {!filtered.length && <div className="empty-state"><Search size={30} /><h3>לא נמצאו הוצאות</h3><p>נסו לשנות את החיפוש או להוסיף הוצאה חדשה.</p></div>}
+        {!filtered.length && (
+          <div className="empty-state">
+            <Search size={30} />
+            <h3>{hasExtraFilters ? "לא נמצאו הוצאות מתאימות" : `אין הוצאות ב${periodLabel === "כל החודשים" ? "מערכת" : periodLabel}`}</h3>
+            <p>{hasExtraFilters ? "נסו לשנות את החיפוש או הקטגוריה." : "אפשר להוסיף הוצאה חדשה או לבחור חודש אחר."}</p>
+            <button className="primary-button" type="button" onClick={onAdd}><Plus size={17} /> הוספת הוצאה</button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -1027,7 +1093,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   }, []);
   const [dashboardRange, setDashboardRange] = useState<DashboardRange>("month");
   const [yearWindowStart, setYearWindowStart] = useState(Number(initialMonth.slice(0, 4)) - 4);
-  const [expensesDateFilter, setExpensesDateFilter] = useState("");
+  const [expensesDateFilter, setExpensesDateFilter] = useState(initialMonth);
   const [photoDestination, setPhotoDestination] = useState<"monthly" | "expense" | "annual">("monthly");
   const [photoReturnView, setPhotoReturnView] = useState<View>("dashboard");
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -1045,6 +1111,15 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   const [allTimeTotal, setAllTimeTotal] = useState<number | null | undefined>(demoMode ? undefined : null);
   const [yearlyTotals, setYearlyTotals] = useState<YearlyTotal[] | null | undefined>(demoMode ? undefined : null);
   const [uiStateHydrated, setUiStateHydrated] = useState(false);
+  const [today, setToday] = useState(initialDate);
+
+  // Keep "today" accurate on the user's own device, also when the app stays open past midnight.
+  useEffect(() => {
+    const refresh = () => setToday(localTodayIso());
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, []);
 
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
@@ -1060,7 +1135,6 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
           dashboardMonth?: string;
           dashboardRange?: DashboardRange;
           yearWindowStart?: number;
-          expensesDateFilter?: string;
         };
         if (parsed.view && ["dashboard", "expenses", "monthly", "settings"].includes(parsed.view)) {
           // Restore the screen context, but never restore an in-progress photo or modal.
@@ -1073,9 +1147,6 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
         if (parsed.dashboardMonth && /^\d{4}-\d{2}$/.test(parsed.dashboardMonth)) {
           // Local storage is the source of the user's navigation context.
           setDashboardMonth(parsed.dashboardMonth);
-        }
-        if (!parsed.expensesDateFilter || /^\d{4}-\d{2}$/.test(parsed.expensesDateFilter)) {
-          setExpensesDateFilter(parsed.expensesDateFilter ?? "");
         }
         if (parsed.dashboardRange === "month" || parsed.dashboardRange === "year") {
           setDashboardRange(parsed.dashboardRange);
@@ -1099,9 +1170,8 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
       dashboardMonth,
       dashboardRange,
       yearWindowStart,
-      expensesDateFilter,
     }));
-  }, [dashboardMonth, dashboardRange, draftMonth, expensesDateFilter, uiStateKey, uiStateHydrated, view, yearWindowStart]);
+  }, [dashboardMonth, dashboardRange, draftMonth, uiStateKey, uiStateHydrated, view, yearWindowStart]);
 
   useEffect(() => {
     if (!undoDeleteState) return;
@@ -1234,6 +1304,12 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   async function logout() {
     if (supabase) await supabase.auth.signOut();
     window.location.reload();
+  }
+
+  // Entering the expenses screen from elsewhere always starts on the month we are actually in.
+  function goTo(next: View) {
+    if (next === "expenses" && view !== "expenses") setExpensesDateFilter(localTodayIso().slice(0, 7));
+    setView(next);
   }
 
   function openExpenseForm(returnView: View = view) {
@@ -1722,7 +1798,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   if (loading) return <main className="login-page"><div className="loading-state"><div className="spinner" /><p>טוען את נתוני משק הבית...</p></div></main>;
   if (!household) return <Onboarding onCreate={createHousehold} displayName={displayName || displayNameFromEmail(userEmail)} demoMode={demoMode} />;
 
-  const currentView = view === "dashboard" ? <Dashboard expenses={expenses} categories={categories} selectedMonth={dashboardMonth} onMonthChange={changeDashboardMonth} range={dashboardRange} onRangeChange={setDashboardRange} yearWindowStart={yearWindowStart} onYearWindowStart={setYearWindowStart} onAdd={() => openExpenseForm("dashboard")} onNavigate={setView} onAnnualPhoto={() => openPhoto("annual", "dashboard")} allTimeTotal={allTimeTotal} yearlyTotals={yearlyTotals} /> :
+  const currentView = view === "dashboard" ? <Dashboard today={today} expenses={expenses} categories={categories} selectedMonth={dashboardMonth} onMonthChange={changeDashboardMonth} range={dashboardRange} onRangeChange={setDashboardRange} yearWindowStart={yearWindowStart} onYearWindowStart={setYearWindowStart} onAdd={() => openExpenseForm("dashboard")} onNavigate={goTo} onAnnualPhoto={() => openPhoto("annual", "dashboard")} allTimeTotal={allTimeTotal} yearlyTotals={yearlyTotals} /> :
     view === "expenses" ? <ExpensesView expenses={expenses} categories={categories} dateFilter={expensesDateFilter} onDateFilterChange={setExpensesDateFilter} onAdd={() => openExpenseForm("expenses")} onEdit={(expense) => { setEditingExpense(expense); setNewExpensePrefill(null); setExpenseFormReturnView("expenses"); setShowExpenseForm(true); }} onDuplicate={duplicateExpense} onDelete={deleteExpense} onDeleteMany={deleteExpenses} /> :
     view === "monthly" ? <MonthlyEntry rows={draftRows} categories={categories} expenses={expenses} month={draftMonth} onMonthChange={changeDraftMonth} onChange={updateRow} onSaveDraft={saveDraft} onCommit={commitDraft} onAddRow={() => setDraftRows((rows) => [...rows, makeNewRow(categories[0]?.id, `${draftMonth}-01`)])} onDeleteRow={(id) => setDraftRows((rows) => rows.filter((row) => row.id !== id))} /> :
     view === "photo" ? <NotebookImport categories={categories} initialMonth={photoReturnView === "monthly" ? draftMonth : dashboardMonth} destination={photoDestination} onConfirm={acceptNotebookRows} onSwitchMode={(destination) => setPhotoDestination(destination)} onCancel={() => setView(photoReturnView)} /> :
@@ -1748,7 +1824,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
         <div className="household-switcher"><span className="household-avatar">{household.name.slice(0, 1)}</span><span><small>משק הבית</small><strong>{household.name}</strong></span><ChevronLeft size={16} /></div>
         <nav className="main-nav">
           <button className={view === "dashboard" ? "active" : ""} onClick={() => setView("dashboard")}><Home size={18} /> בית</button>
-          <button className={view === "expenses" ? "active" : ""} onClick={() => setView("expenses")}><Receipt size={18} /> הוצאות</button>
+          <button className={view === "expenses" ? "active" : ""} onClick={() => goTo("expenses")}><Receipt size={18} /> הוצאות</button>
           <button className={view === "monthly" ? "active" : ""} onClick={() => setView("monthly")}><FileText size={18} /> הזנת חודש שלם</button>
           <button className={view === "photo" ? "active" : ""} onClick={() => openPhoto("monthly")}><ImagePlus size={18} /> הזנה מתמונה</button>
           <button className={view === "settings" ? "active" : ""} onClick={() => setView("settings")}><Settings size={18} /> הגדרות</button>
@@ -1770,7 +1846,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
         </header>
         <nav className="mobile-nav" aria-label="ניווט ראשי">
           {mobileNavItems.map(({ id, label, Icon }) => (
-            <button key={id} className={view === id ? "active" : ""} onClick={() => { if (id === "photo") openPhoto("monthly"); else setView(id); }} aria-current={view === id ? "page" : undefined}>
+            <button key={id} className={view === id ? "active" : ""} onClick={() => { if (id === "photo") openPhoto("monthly"); else goTo(id); }} aria-current={view === id ? "page" : undefined}>
               <Icon size={20} /><span>{label}</span>
             </button>
           ))}
