@@ -22,6 +22,19 @@ test.describe("מצב הדגמה", () => {
     await expect(page.locator('input[type="file"]').nth(1)).toHaveAttribute("capture", "environment");
   });
 
+  test("כרטיס הוצאות החודש פותח את מסך ההוצאות", async ({ page }) => {
+    await page.goto("/");
+
+    await page.getByRole("button", { name: /הוצאות החודש/ }).click();
+    await expect(page.getByRole("heading", { name: "הוצאות", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "סינון לפי חודש" })).toHaveValue(
+      await page.evaluate(() => {
+        const today = new Date();
+        return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+      }),
+    );
+  });
+
   test("בטלפון יש ניווט תחתון שעובד", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");

@@ -356,6 +356,23 @@ textarea:focus-visible {
   box-shadow: var(--shadow-sm);
 }
 
+.stat-card-button {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.stat-card-button:hover,
+.stat-card-button:focus-visible {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  box-shadow: 0 8px 22px rgb(16 24 40 / 10%);
+  outline: none;
+  transform: translateY(-2px);
+}
+
 .stat-card.blue { border-top: 3px solid #3b5ccc; }
 .stat-card.green { border-top: 3px solid #36a269; }
 .stat-card.orange { border-top: 3px solid #c98018; }

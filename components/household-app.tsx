@@ -297,20 +297,29 @@ function StatCard({
   helper,
   icon,
   tone = "blue",
+  onClick,
 }: {
   title: string;
   value: string;
   helper?: string;
   icon: React.ReactNode;
   tone?: "blue" | "green" | "orange" | "purple";
+  onClick?: () => void;
 }) {
-  return (
-    <article className={`stat-card ${tone}`}>
+  const content = (
+    <>
       <div className="stat-icon">{icon}</div>
       <p className="stat-title">{title}</p>
       <p className="stat-value">{value}</p>
       {helper && <p className="stat-helper">{helper}</p>}
-    </article>
+    </>
+  );
+  return onClick ? (
+    <button type="button" className={`stat-card stat-card-button ${tone}`} onClick={onClick} aria-label={`${title}: ${value}`}>
+      {content}
+    </button>
+  ) : (
+    <article className={`stat-card ${tone}`}>{content}</article>
   );
 }
 
@@ -720,7 +729,7 @@ function Dashboard({
       {range === "month" ? (
         <>
           <div className="stats-grid">
-            <StatCard title="הוצאות החודש" value={formatCurrency(total)} helper={`${monthExpenses.length} הוצאות`} icon={<Wallet size={20} />} />
+            <StatCard title="הוצאות החודש" value={formatCurrency(total)} helper={`${monthExpenses.length} הוצאות · לחצו לצפייה`} icon={<Wallet size={20} />} onClick={() => onNavigate("expenses")} />
             <StatCard title="לעומת החודש הקודם" value={change === null ? "אין נתונים" : `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`} helper={previousTotal ? formatCurrency(previousTotal) : "לא קיימים נתוני השוואה"} icon={change !== null && change >= 0 ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />} tone={change !== null && change > 0 ? "orange" : "green"} />
             <StatCard title="הקטגוריה הגדולה" value={largest?.name ?? "אין עדיין"} helper={largest ? formatCurrency(largest.amount) : "הוסיפו הוצאה כדי לראות"} icon={<BarChart3 size={20} />} tone="purple" />
             <StatCard title="סך כל ההוצאות" value={displayedAllTimeTotal === null ? "לא זמין" : formatCurrency(displayedAllTimeTotal)} helper="מצטבר מכל השנים" icon={<Wallet size={20} />} tone="blue" />
