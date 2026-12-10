@@ -89,6 +89,21 @@ describe("סכמת מסד הנתונים והרשאות", () => {
     ]);
   });
 
+  it("מגביל סיכום שנתי לתאריך חיתוך", async () => {
+    db = await createTestDb();
+    const owner = await createUser(db, "owner");
+    const householdId = await createHousehold(db, owner, "בית");
+    const categoryId = await categoryIdByName(db, owner, householdId, "צרכנות וקניות");
+    await insertExpense(db, owner, householdId, { categoryId, amount: "100", date: "2025-06-01", merchant: "א" });
+    await insertExpense(db, owner, householdId, { categoryId, amount: "50", date: "2025-09-01", merchant: "ב" });
+    await asUser(db, owner);
+    const result = await db.query<{ total_amount: string }>(
+      "select total_amount::text from public.expense_yearly_totals($1, date '2025-06-30')",
+      [householdId],
+    );
+    expect(result.rows).toEqual([{ total_amount: "100.00" }]);
+  });
+
   it("מונע מחבר לקרוא נתונים ממשק בית אחר", async () => {
     db = await createTestDb();
     const owner = await createUser(db, "owner");

@@ -51,7 +51,7 @@ import { BrandLogo, HouseholdIllustration } from "@/components/brand";
 import { AppPromo } from "@/components/app-promo";
 import { NotebookImport } from "@/components/notebook-import";
 import { suggestCategory } from "@/lib/notebook-import";
-import { formatCurrency, formatDate, longHebrewDate, monthTitle, nextIsoMonth, percentChange, previousIsoMonth } from "@/lib/format";
+import { formatCurrency, formatDate, longHebrewDate, monthBounds, monthTitle, nextIsoMonth, percentChange, previousIsoMonth } from "@/lib/format";
 import { splitMoney, sumMoney, toAgorot } from "@/lib/money";
 import { followingInSeries } from "@/lib/schedule";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -657,7 +657,10 @@ function Dashboard({
   allTimeTotal: number | null | undefined;
   yearlyTotals: YearlyTotal[] | null | undefined;
 }) {
-  const displayedAllTimeTotal = allTimeTotal === undefined ? sumMoney(expenses.map((expense) => expense.amount)) : allTimeTotal;
+  // Future installments and fixed charges are counted only once their month arrives.
+  const statsCutoff = monthBounds(today.slice(0, 7)).to;
+  const countedExpenses = expenses.filter((expense) => expense.expense_date <= statsCutoff);
+  const displayedAllTimeTotal = allTimeTotal === undefined ? sumMoney(countedExpenses.map((expense) => expense.amount)) : allTimeTotal;
   const selectedYear = selectedMonth.slice(0, 4);
   const selectedYearNumber = Number(selectedYear);
   const [yearDraft, setYearDraft] = useState(selectedYear);
@@ -668,7 +671,7 @@ function Dashboard({
   }, [selectedYear]);
   const monthExpenses = expenses.filter((expense) => expense.expense_date.startsWith(selectedMonth));
   const previousMonth = expenses.filter((expense) => expense.expense_date.startsWith(previousIsoMonth(selectedMonth)));
-  const yearExpenses = expenses.filter((expense) => expense.expense_date.startsWith(`${selectedYear}-`));
+  const yearExpenses = countedExpenses.filter((expense) => expense.expense_date.startsWith(`${selectedYear}-`));
   const total = sumMoney(monthExpenses.map((expense) => expense.amount));
   const previousTotal = sumMoney(previousMonth.map((expense) => expense.amount));
   const change = percentChange(total, previousTotal);
@@ -702,12 +705,12 @@ function Dashboard({
     color: categoryColor(category),
     amount: sumMoney(yearExpenses.filter((expense) => expense.category_id === category.id).map((expense) => expense.amount)),
   })).filter((category) => category.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 8);
-  const localYearlyTotals = Array.from(new Set(expenses.map((expense) => Number(expense.expense_date.slice(0, 4)))))
+  const localYearlyTotals = Array.from(new Set(countedExpenses.map((expense) => Number(expense.expense_date.slice(0, 4)))))
     .filter((year) => Number.isInteger(year))
     .map((year) => ({
       year,
-      total: sumMoney(expenses.filter((expense) => expense.expense_date.startsWith(`${year}-`)).map((expense) => expense.amount)),
-      count: expenses.filter((expense) => expense.expense_date.startsWith(`${year}-`)).length,
+      total: sumMoney(countedExpenses.filter((expense) => expense.expense_date.startsWith(`${year}-`)).map((expense) => expense.amount)),
+      count: countedExpenses.filter((expense) => expense.expense_date.startsWith(`${year}-`)).length,
     }));
   const comparisonSource = yearlyTotals ?? localYearlyTotals;
   const totalsByYear = new Map(comparisonSource.map((item) => [item.year, item]));
@@ -765,7 +768,7 @@ function Dashboard({
             <StatCard title="הוצאות החודש" value={formatCurrency(total)} helper={`${monthExpenses.length} הוצאות · לחצו לצפייה`} icon={<Wallet size={20} />} onClick={() => onNavigate("expenses")} />
             <StatCard title="לעומת החודש הקודם" value={change === null ? "אין נתונים" : `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`} helper={previousTotal ? formatCurrency(previousTotal) : "לא קיימים נתוני השוואה"} icon={change !== null && change >= 0 ? <ArrowUpRight size={20} /> : <ArrowDownRight size={20} />} tone={change !== null && change > 0 ? "orange" : "green"} />
             <StatCard title="הקטגוריה הגדולה" value={largest?.name ?? "אין עדיין"} helper={largest ? formatCurrency(largest.amount) : "הוסיפו הוצאה כדי לראות"} icon={<BarChart3 size={20} />} tone="purple" />
-            <StatCard title="סך כל ההוצאות" value={displayedAllTimeTotal === null ? "לא זמין" : formatCurrency(displayedAllTimeTotal)} helper="מצטבר מכל השנים" icon={<Wallet size={20} />} tone="blue" />
+            <StatCard title="סך כל ההוצאות" value={displayedAllTimeTotal === null ? "לא זמין" : formatCurrency(displayedAllTimeTotal)} helper="מצטבר עד החודש הנוכחי" icon={<Wallet size={20} />} tone="blue" />
           </div>
           <div className="dashboard-grid">
             <article className="panel chart-panel">
@@ -785,7 +788,7 @@ function Dashboard({
             <StatCard title={`סך הוצאות ${selectedYear}`} value={formatCurrency(annualTotal)} helper={`${yearExpenses.length} הוצאות`} icon={<Wallet size={20} />} />
             <StatCard title="ממוצע לחודש פעיל" value={annualAverage.length ? formatCurrency(annualTotal / annualAverage.length) : "אין נתונים"} helper={`${annualAverage.length} חודשים עם הוצאות`} icon={<BarChart3 size={20} />} tone="green" />
             <StatCard title="החודש היקר ביותר" value={highestMonth?.amount ? highestMonth.label : "אין עדיין"} helper={highestMonth?.amount ? formatCurrency(highestMonth.amount) : "הוסיפו הוצאות כדי לראות"} icon={<ArrowUpRight size={20} />} tone="orange" />
-            <StatCard title="סך כל ההוצאות" value={displayedAllTimeTotal === null ? "לא זמין" : formatCurrency(displayedAllTimeTotal)} helper="מצטבר מכל השנים" icon={<Wallet size={20} />} tone="blue" />
+            <StatCard title="סך כל ההוצאות" value={displayedAllTimeTotal === null ? "לא זמין" : formatCurrency(displayedAllTimeTotal)} helper="מצטבר עד החודש הנוכחי" icon={<Wallet size={20} />} tone="blue" />
           </div>
           <div className="dashboard-grid">
             <article className="panel chart-panel">
@@ -1257,6 +1260,8 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
     }
 
     const remoteHousehold: Household = { ...householdData, role: membership.role };
+    // General statistics count only up to the end of the current month, so future installments and fixed charges wait for their month.
+    const statsCutoff = monthBounds(localTodayIso().slice(0, 7)).to;
     const [{ data: remoteCategories }, { data: remoteExpenses }, { data: remoteDrafts }, { data: remoteSummary, error: summaryError }, { data: remoteYearlyTotals, error: yearlyTotalsError }] = await Promise.all([
       supabase.from("categories").select("*").eq("household_id", remoteHousehold.id).order("sort_order"),
       supabase.from("expenses").select("*, category:categories(*)").eq("household_id", remoteHousehold.id).is("deleted_at", null).order("expense_date", { ascending: false }).limit(500),
@@ -1264,14 +1269,14 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
       supabase.rpc("expense_summary", {
         p_household_id: remoteHousehold.id,
         p_from: null,
-        p_to: null,
+        p_to: statsCutoff,
         p_category_id: null,
         p_query: null,
         p_amount: null,
         p_deleted: false,
         p_missing_info: false,
       }),
-      supabase.rpc("expense_yearly_totals", { p_household_id: remoteHousehold.id }),
+      supabase.rpc("expense_yearly_totals", { p_household_id: remoteHousehold.id, p_to: statsCutoff }),
     ]);
     setHousehold(remoteHousehold);
     setCategories((remoteCategories ?? []) as Category[]);

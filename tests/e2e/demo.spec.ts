@@ -273,6 +273,24 @@ test.describe("מצב הדגמה", () => {
     await expect(page.locator(".expense-row", { hasText: "כבלים חדש" })).toHaveCount(1);
   });
 
+  test("הוצאה קבועה עתידית לא נספרת בסך כל ההוצאות עד שמגיע החודש שלה", async ({ page }) => {
+    await page.goto("/");
+    const today = await page.evaluate(() => {
+      const date = new Date();
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    });
+    await page.getByRole("button", { name: "הוספת הוצאה" }).first().click();
+    await page.getByLabel("שם העסק").fill("מנוי בדיקה");
+    await page.getByLabel("סכום").fill("100");
+    await page.getByLabel("תאריך").fill(today);
+    await page.getByLabel("קטגוריה").selectOption({ label: "תקשורת ואינטרנט" });
+    await page.getByLabel("סוג ההוצאה").selectOption("fixed");
+    await page.getByLabel("לכמה חודשים").fill("3");
+    await page.getByRole("button", { name: "שמירת הוצאה" }).click();
+    await expect(page.getByText("מצטבר עד החודש הנוכחי").first()).toBeVisible();
+    await expect(page.locator(".stat-card", { hasText: "סך כל ההוצאות" })).toContainText("804.50");
+  });
+
   test("מאפשר לשכפל הוצאה ולבטל מחיקה", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "הוצאות" }).first().click();
