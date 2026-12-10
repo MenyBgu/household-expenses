@@ -1205,6 +1205,67 @@ textarea {
   background: rgb(15 23 42 / 45%);
 }
 
+.confirm-backdrop {
+  z-index: 40;
+}
+
+.modal-card.confirm-card {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 460px);
+  padding: 22px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 20px 60px rgb(16 24 40 / 28%);
+}
+
+.confirm-card h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.confirm-card p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.confirm-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.confirm-actions button {
+  min-height: 46px;
+  justify-content: center;
+}
+
+.confirm-main.danger-button {
+  padding: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.schedule-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.schedule-hint svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--primary);
+}
+
 .modal-card {
   width: min(100%, 760px);
   max-height: 95vh;

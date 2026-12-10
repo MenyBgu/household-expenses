@@ -44,6 +44,7 @@ import {
   Trash2,
   Wallet,
   X,
+  Info,
 } from "lucide-react";
 import { demoCategories, demoExpenses, demoHousehold } from "@/lib/demo-data";
 import { BrandLogo, HouseholdIllustration } from "@/components/brand";
@@ -51,7 +52,8 @@ import { AppPromo } from "@/components/app-promo";
 import { NotebookImport } from "@/components/notebook-import";
 import { suggestCategory } from "@/lib/notebook-import";
 import { formatCurrency, formatDate, longHebrewDate, monthTitle, nextIsoMonth, percentChange, previousIsoMonth } from "@/lib/format";
-import { splitMoney, sumMoney } from "@/lib/money";
+import { splitMoney, sumMoney, toAgorot } from "@/lib/money";
+import { followingInSeries } from "@/lib/schedule";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Category, DraftRow, Expense, Household } from "@/lib/types";
 import { draftRowSchema, expenseSchema, householdSchema } from "@/lib/validation";
@@ -96,6 +98,10 @@ type ExpenseFormValues = {
 };
 
 type ScheduleType = ExpenseFormValues["schedule_type"];
+type SeriesScope = "one" | "following";
+type SeriesPrompt =
+  | { kind: "delete"; expense: Expense; following: Expense[] }
+  | { kind: "update"; id: string; values: ExpenseFormValues; following: Expense[] };
 
 const paymentMethodOptions = [
   { value: "credit_card", label: "אשראי" },
@@ -323,6 +329,33 @@ function StatCard({
   );
 }
 
+function ScheduleHint({ type, amount, months, startDate }: { type: ScheduleType; amount: string; months: string; startDate: string }) {
+  const count = Number(months);
+  const validCount = Number.isInteger(count) && count >= 1 && count <= 120;
+  const hasAmount = toAgorot(amount) > 0;
+  let text: string;
+  if (type === "installment") {
+    if (validCount && hasAmount) {
+      const parts = splitMoney(amount, count);
+      const same = parts[0] === parts[parts.length - 1];
+      text = `הסכום הכולל ${formatCurrency(Number(amount))} יתחלק ל-${count} תשלומים חודשיים, ${same ? "" : "כ-"}${formatCurrency(parts[0])} כל אחד.`;
+    } else {
+      text = "הסכום שתזינו הוא הסכום הכולל. הוא יתחלק שווה בין מספר התשלומים, תשלום אחד בכל חודש.";
+    }
+  } else if (validCount && hasAmount) {
+    text = `אותו סכום, ${formatCurrency(Number(amount))}, יירשם בכל אחד מ-${count} החודשים.`;
+  } else {
+    text = "הסכום שתזינו יירשם שוב ושוב, פעם בכל חודש, למשך מספר החודשים שתבחרו.";
+  }
+  const lastMonth = validCount && /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? monthTitle(addMonthsToIsoDate(startDate, count - 1).slice(0, 7)) : "";
+  return (
+    <p className="schedule-hint span-two" role="note">
+      <Info size={17} aria-hidden="true" />
+      <span>{text}{lastMonth && count > 1 ? ` ההוצאות ירשמו עד ${lastMonth}.` : ""}</span>
+    </p>
+  );
+}
+
 function ExpenseForm({
   categories,
   initial,
@@ -396,7 +429,7 @@ function ExpenseForm({
           <input autoFocus={!editingId} value={values.merchant_name} onChange={(event) => change("merchant_name", event.target.value)} placeholder="לדוגמה: רמי לוי" />
         </label>
         <label>
-          סכום
+          {!editingId && values.schedule_type === "installment" ? "סכום כולל" : !editingId && values.schedule_type === "fixed" ? "סכום לכל חודש" : "סכום"}
           <div className="input-with-suffix"><input inputMode="decimal" value={values.amount} onChange={(event) => change("amount", event.target.value)} placeholder="0.00" /><span>₪</span></div>
         </label>
         <label>
@@ -428,15 +461,15 @@ function ExpenseForm({
             <option value="fixed">הוצאה קבועה</option>
             <option value="installment">תשלום בתשלומים</option>
           </select>
-          {editingId && <span className="small muted">עריכת חודש בודד לא משנה את שאר חודשי הסדרה.</span>}
+          {editingId && values.schedule_type !== "none" && <span className="small muted">ההוצאה שייכת לסדרה. בשמירה נשאל אם לעדכן גם את החודשים הבאים.</span>}
         </label>
         {values.schedule_type !== "none" && (
           <label>
             {values.schedule_type === "installment" ? "מספר תשלומים" : "לכמה חודשים"}
             <input inputMode="numeric" type="number" min="1" max="120" value={values.schedule_months} disabled={Boolean(editingId)} onChange={(event) => change("schedule_months", event.target.value)} placeholder="לדוגמה: 12" />
-            {values.schedule_type === "installment" && <span className="small muted">הסכום יחולק שווה ככל האפשר בין החודשים.</span>}
           </label>
         )}
+        {!editingId && values.schedule_type !== "none" && <ScheduleHint type={values.schedule_type} amount={values.amount} months={values.schedule_months} startDate={values.expense_date} />}
       </div>
       {error && <p className="field-error">{error}</p>}
       <div className="form-actions">
@@ -1112,6 +1145,9 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   const [newExpensePrefill, setNewExpensePrefill] = useState<ExpenseFormValues | null>(null);
   const [lastExpenseCategoryId, setLastExpenseCategoryId] = useState("");
   const [expenseFormKey, setExpenseFormKey] = useState(0);
+  const [seriesPrompt, setSeriesPrompt] = useState<SeriesPrompt | null>(null);
+  const [seriesBusy, setSeriesBusy] = useState(false);
+  const [seriesError, setSeriesError] = useState("");
   const [expenseFormReturnView, setExpenseFormReturnView] = useState<View>("expenses");
   const [newExpenseDate, setNewExpenseDate] = useState(initialDate);
   const [undoDeleteState, setUndoDeleteState] = useState<{ ids: string[]; expenses: Expense[] } | null>(null);
@@ -1415,7 +1451,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
     await loadRemoteData();
   }
 
-  async function saveExpense(values: ExpenseFormValues, id?: string, keepOpen = false) {
+  async function saveExpense(values: ExpenseFormValues, id?: string, keepOpen = false, scope?: SeriesScope) {
     const scheduleType = values.schedule_type;
     const scheduleMonths = scheduleType === "none" ? null : Number(values.schedule_months);
     const basePayload = {
@@ -1432,21 +1468,43 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
     const category = categories.find((item) => item.id === values.category_id);
 
     if (id) {
+      const original = expenses.find((expense) => expense.id === id);
+      const following = original ? followingInSeries(original, expenses) : [];
+      if (following.length && !scope) {
+        // Ask once, clearly, instead of silently changing or ignoring the rest of the series.
+        setSeriesError("");
+        setSeriesPrompt({ kind: "update", id, values, following });
+        return;
+      }
+      // Series fields (group, index, months) are never touched when editing, so the series stays linked.
       const payload = {
         ...basePayload,
         amount: Number(values.amount),
         expense_date: values.expense_date,
-        is_recurring: scheduleType === "fixed",
-        schedule_group_id: null,
-        schedule_type: scheduleType,
-        schedule_months: scheduleMonths,
-        schedule_index: scheduleType === "none" ? null : 1,
+      };
+      const followingIds = scope === "following" ? following.map((expense) => expense.id) : [];
+      const sharedPayload = {
+        merchant_name: payload.merchant_name,
+        description: payload.description,
+        category_id: payload.category_id,
+        payment_method: payload.payment_method,
+        notes: payload.notes,
+        // Installment amounts can differ by an agora, so only overwrite them when the amount was really changed.
+        ...(original && Number(values.amount) !== Number(original.amount) ? { amount: payload.amount } : {}),
       };
       if (demoMode) {
-        setExpenses((items) => items.map((expense) => expense.id === id ? { ...expense, ...payload, category } as Expense : expense));
+        setExpenses((items) => items.map((expense) => {
+          if (expense.id === id) return { ...expense, ...payload, category } as Expense;
+          if (followingIds.includes(expense.id)) return { ...expense, ...sharedPayload, category } as Expense;
+          return expense;
+        }));
       } else if (supabase) {
         const { error } = await supabase.from("expenses").update(payload).eq("id", id);
         if (error) throw new Error(`עדכון ההוצאה נכשל: ${error.message}`);
+        if (followingIds.length) {
+          const { error: followingError } = await supabase.from("expenses").update(sharedPayload).in("id", followingIds);
+          if (followingError) throw new Error(`עדכון ההוצאות הבאות נכשל: ${followingError.message}`);
+        }
         await loadRemoteData();
       }
     } else {
@@ -1499,6 +1557,13 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
   }
 
   async function deleteExpense(id: string) {
+    const target = expenses.find((expense) => expense.id === id);
+    const following = target ? followingInSeries(target, expenses) : [];
+    if (target && following.length) {
+      setSeriesError("");
+      setSeriesPrompt({ kind: "delete", expense: target, following });
+      return;
+    }
     if (!window.confirm("למחוק את ההוצאה? היא תוסר מהרשימה ומהסטטיסטיקות.")) return;
     setAuthError("");
     const removedExpense = expenses.find((expense) => expense.id === id);
@@ -1513,6 +1578,25 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
       await loadRemoteData();
     }
     if (removedExpense) setUndoDeleteState({ ids: [id], expenses: [removedExpense] });
+  }
+
+  async function resolveSeriesPrompt(scope: SeriesScope) {
+    if (!seriesPrompt) return;
+    setSeriesBusy(true);
+    setSeriesError("");
+    try {
+      if (seriesPrompt.kind === "delete") {
+        const ids = [seriesPrompt.expense.id, ...(scope === "following" ? seriesPrompt.following.map((expense) => expense.id) : [])];
+        await deleteExpenses(ids);
+      } else {
+        await saveExpense(seriesPrompt.values, seriesPrompt.id, false, scope);
+      }
+      setSeriesPrompt(null);
+    } catch (error) {
+      setSeriesError(readableError(error, "הפעולה נכשלה. נסו שוב."));
+    } finally {
+      setSeriesBusy(false);
+    }
   }
 
   async function deleteExpenses(ids: string[]) {
@@ -1872,6 +1956,33 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
         <AppPromo />
         <footer className="app-footer">© כל הזכויות שמורות למני בוגנים</footer>
       </main>
+      {seriesPrompt && (() => {
+        const isDelete = seriesPrompt.kind === "delete";
+        const count = seriesPrompt.following.length;
+        const lastDate = seriesPrompt.following[count - 1]?.expense_date;
+        return (
+          <div className="modal-backdrop confirm-backdrop">
+            <div className="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="series-title" aria-describedby="series-text">
+              <h2 id="series-title">{isDelete ? "למחוק גם את ההוצאות הבאות?" : "לעדכן גם את ההוצאות הבאות?"}</h2>
+              <p id="series-text" className="muted">
+                {isDelete
+                  ? `ההוצאה הזו היא חלק מסדרה, ועוד ${count} ${count === 1 ? "הוצאה" : "הוצאות"} אחריה${lastDate ? ` (עד ${formatDate(lastDate)})` : ""}. אפשר למחוק רק אותה או גם את כל מה שאחריה.`
+                  : `ההוצאה הזו היא חלק מסדרה, ועוד ${count} ${count === 1 ? "הוצאה" : "הוצאות"} אחריה${lastDate ? ` (עד ${formatDate(lastDate)})` : ""}. השם, הקטגוריה, אמצעי התשלום וההערות יתעדכנו גם בהן. התאריכים לא ישתנו.`}
+              </p>
+              {seriesError && <p className="field-error" role="alert">{seriesError}</p>}
+              <div className="confirm-actions">
+                <button type="button" className={isDelete ? "danger-button confirm-main" : "primary-button confirm-main"} disabled={seriesBusy} onClick={() => resolveSeriesPrompt("following")}>
+                  {isDelete ? `מחיקת זו ועוד ${count} הבאות` : `עדכון זו ועוד ${count} הבאות`}
+                </button>
+                <button type="button" className="secondary-button" disabled={seriesBusy} onClick={() => resolveSeriesPrompt("one")}>
+                  {isDelete ? "מחיקת הוצאה זו בלבד" : "עדכון הוצאה זו בלבד"}
+                </button>
+                <button type="button" className="text-button" disabled={seriesBusy} onClick={() => setSeriesPrompt(null)}>חזרה</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {showExpenseForm && <div className="modal-backdrop"><div className="modal-card"><ExpenseForm key={editingExpense?.id ?? `new-${expenseFormKey}`} categories={categories} initial={expenseFormInitial} editingId={editingExpense?.id} onCancel={() => { setShowExpenseForm(false); setEditingExpense(null); setNewExpensePrefill(null); }} onPhoto={() => { setShowExpenseForm(false); setEditingExpense(null); setNewExpensePrefill(null); openPhoto("expense", expenseFormReturnView); }} onSave={saveExpense} /></div></div>}
     </div>
   );

@@ -214,6 +214,65 @@ test.describe("מצב הדגמה", () => {
     await expect(page.getByText("הוצאה קבועה · 3 חודשים").first()).toBeVisible();
   });
 
+  async function addCableSeries(page: import("@playwright/test").Page) {
+    await page.getByRole("button", { name: "הוספת הוצאה" }).first().click();
+    await page.getByLabel("שם העסק").fill("כבלים");
+    await page.getByLabel("סכום").fill("120");
+    await page.getByLabel("תאריך").fill("2026-11-01");
+    await page.getByLabel("קטגוריה").selectOption({ label: "תקשורת ואינטרנט" });
+    await page.getByLabel("סוג ההוצאה").selectOption("fixed");
+    await page.getByLabel("לכמה חודשים").fill("3");
+    await page.getByRole("button", { name: "שמירת הוצאה" }).click();
+    await page.getByRole("button", { name: "הוצאות" }).first().click();
+  }
+
+  test("מסביר בקצרה שסכום התשלומים מתחלק בין החודשים", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "הוספת הוצאה" }).first().click();
+    await page.getByLabel("סוג ההוצאה").selectOption("installment");
+    await expect(page.getByRole("note")).toContainText("הסכום שתזינו הוא הסכום הכולל");
+    await page.getByLabel("סכום כולל").fill("1200");
+    await page.getByLabel("מספר תשלומים").fill("12");
+    await expect(page.getByRole("note")).toContainText("יתחלק ל-12 תשלומים");
+    await expect(page.getByRole("note")).toContainText("100.00");
+  });
+
+  test("מחיקת הוצאה בסדרה שואלת אם למחוק גם את הבאות", async ({ page }) => {
+    await page.goto("/");
+    await addCableSeries(page);
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-11");
+    await page.locator(".expense-row", { hasText: "כבלים" }).getByRole("button", { name: "מחיקת הוצאה" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("ועוד 2 הוצאות");
+    await page.getByRole("button", { name: "מחיקת זו ועוד 2 הבאות" }).click();
+    await expect(page.locator(".expense-row", { hasText: "כבלים" })).toHaveCount(0);
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-12");
+    await expect(page.locator(".expense-row", { hasText: "כבלים" })).toHaveCount(0);
+  });
+
+  test("מחיקת הוצאה בסדרה בלבד משאירה את הבאות", async ({ page }) => {
+    await page.goto("/");
+    await addCableSeries(page);
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-11");
+    await page.locator(".expense-row", { hasText: "כבלים" }).getByRole("button", { name: "מחיקת הוצאה" }).click();
+    await page.getByRole("button", { name: "מחיקת הוצאה זו בלבד" }).click();
+    await expect(page.locator(".expense-row", { hasText: "כבלים" })).toHaveCount(0);
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-12");
+    await expect(page.locator(".expense-row", { hasText: "כבלים" })).toHaveCount(1);
+  });
+
+  test("עדכון הוצאה בסדרה שואל אם לעדכן גם את הבאות", async ({ page }) => {
+    await page.goto("/");
+    await addCableSeries(page);
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-11");
+    await page.locator(".expense-row", { hasText: "כבלים" }).getByRole("button", { name: "עריכת הוצאה" }).click();
+    await page.getByLabel("שם העסק").fill("כבלים חדש");
+    await page.getByRole("button", { name: "שמירת שינויים" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("לעדכן גם את ההוצאות הבאות");
+    await page.getByRole("button", { name: "עדכון זו ועוד 2 הבאות" }).click();
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2027-01");
+    await expect(page.locator(".expense-row", { hasText: "כבלים חדש" })).toHaveCount(1);
+  });
+
   test("מאפשר לשכפל הוצאה ולבטל מחיקה", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "הוצאות" }).first().click();
