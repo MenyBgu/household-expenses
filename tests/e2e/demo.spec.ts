@@ -302,6 +302,9 @@ test.describe("מצב הדגמה", () => {
     await page.getByRole("button", { name: "קבועות", exact: true }).click();
     await expect(cable).toHaveCount(1);
     await expect(other).toHaveCount(0);
+    await page.getByRole("button", { name: "תשלומים", exact: true }).click();
+    await expect(cable).toHaveCount(0);
+    await expect(other).toHaveCount(0);
     await page.getByRole("button", { name: "אחרות", exact: true }).click();
     await expect(cable).toHaveCount(0);
     await expect(other).toHaveCount(1);

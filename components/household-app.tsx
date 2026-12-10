@@ -161,6 +161,12 @@ function addMonthsToIsoDate(date: string, offset: number) {
   return target.toISOString().slice(0, 10);
 }
 
+function expenseKind(expense: Expense): "fixed" | "installment" | "other" {
+  if (expense.schedule_type === "installment") return "installment";
+  if (expense.schedule_type === "fixed" || expense.is_recurring) return "fixed";
+  return "other";
+}
+
 function scheduleLabel(type: ScheduleType, months: number | null | undefined) {
   if (type === "fixed") return `הוצאה קבועה · ${months} חודשים`;
   if (type === "installment") return `תשלומים · ${months} חודשים`;
@@ -850,7 +856,7 @@ function ExpensesView({
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [selectMode, setSelectMode] = useState(false);
-  const [kindFilter, setKindFilter] = useState<"all" | "fixed" | "other">("all");
+  const [kindFilter, setKindFilter] = useState<"all" | "fixed" | "installment" | "other">("all");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const currentMonth = localTodayIso().slice(0, 7);
   const baseMonth = dateFilter || currentMonth;
@@ -858,7 +864,7 @@ function ExpensesView({
     const text = `${expense.merchant_name ?? ""} ${expense.description ?? ""}`.toLowerCase();
     return (!query || text.includes(query.toLowerCase())) &&
       (!categoryFilter || expense.category_id === categoryFilter) &&
-      (kindFilter === "all" || (kindFilter === "fixed") === (expense.schedule_type === "fixed" || expense.is_recurring)) &&
+      (kindFilter === "all" || kindFilter === expenseKind(expense)) &&
       (!dateFilter || expense.expense_date.startsWith(dateFilter));
   });
   const total = sumMoney(filtered.map((expense) => expense.amount));
@@ -938,7 +944,7 @@ function ExpensesView({
           </>
         )}
         <div className="kind-tabs" role="group" aria-label="סוג הוצאות">
-          {([["all", "הכל"], ["fixed", "קבועות"], ["other", "אחרות"]] as const).map(([value, label]) => (
+          {([["all", "הכל"], ["fixed", "קבועות"], ["installment", "תשלומים"], ["other", "אחרות"]] as const).map(([value, label]) => (
             <button key={value} type="button" className={kindFilter === value ? "active" : ""} aria-pressed={kindFilter === value} onClick={() => setKindFilter(value)}>{label}</button>
           ))}
         </div>
