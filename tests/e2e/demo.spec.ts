@@ -291,6 +291,25 @@ test.describe("מצב הדגמה", () => {
     await expect(page.locator(".stat-card", { hasText: "סך כל ההוצאות" })).toContainText("804.50");
   });
 
+  test("מאפשר לסנן בין כל ההוצאות, קבועות ואחרות", async ({ page }) => {
+    await page.goto("/");
+    await addCableSeries(page);
+    await page.getByRole("textbox", { name: "סינון לפי חודש" }).fill("2026-11");
+    const cable = page.locator(".expense-row", { hasText: "כבלים" });
+    const other = page.locator(".expense-row", { hasText: "רמי לוי" });
+    await expect(cable).toHaveCount(1);
+    await expect(other).toHaveCount(1);
+    await page.getByRole("button", { name: "קבועות", exact: true }).click();
+    await expect(cable).toHaveCount(1);
+    await expect(other).toHaveCount(0);
+    await page.getByRole("button", { name: "אחרות", exact: true }).click();
+    await expect(cable).toHaveCount(0);
+    await expect(other).toHaveCount(1);
+    await page.getByRole("button", { name: "הכל", exact: true }).click();
+    await expect(other).toHaveCount(1);
+    await expect(cable).toHaveCount(1);
+  });
+
   test("מאפשר לשכפל הוצאה ולבטל מחיקה", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "הוצאות" }).first().click();

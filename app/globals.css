@@ -843,6 +843,34 @@ textarea {
   margin: 6px 0 10px;
 }
 
+.kind-tabs {
+  display: inline-flex;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.kind-tabs button {
+  min-height: 30px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.kind-tabs button.active {
+  background: var(--primary);
+  color: white;
+  font-weight: 700;
+}
+
 .select-toggle {
   min-height: 34px;
   padding: 0 12px;

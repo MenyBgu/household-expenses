@@ -850,6 +850,7 @@ function ExpensesView({
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [selectMode, setSelectMode] = useState(false);
+  const [kindFilter, setKindFilter] = useState<"all" | "fixed" | "other">("all");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const currentMonth = localTodayIso().slice(0, 7);
   const baseMonth = dateFilter || currentMonth;
@@ -857,12 +858,13 @@ function ExpensesView({
     const text = `${expense.merchant_name ?? ""} ${expense.description ?? ""}`.toLowerCase();
     return (!query || text.includes(query.toLowerCase())) &&
       (!categoryFilter || expense.category_id === categoryFilter) &&
+      (kindFilter === "all" || (kindFilter === "fixed") === (expense.schedule_type === "fixed" || expense.is_recurring)) &&
       (!dateFilter || expense.expense_date.startsWith(dateFilter));
   });
   const total = sumMoney(filtered.map((expense) => expense.amount));
   const allSelected = filtered.length > 0 && filtered.every((expense) => selectedIds.has(expense.id));
   const periodLabel = dateFilter ? monthTitle(dateFilter) : "כל החודשים";
-  const hasExtraFilters = Boolean(query || categoryFilter);
+  const hasExtraFilters = Boolean(query || categoryFilter || kindFilter !== "all");
 
   function toggleSelected(id: string) {
     setSelectedIds((current) => {
@@ -922,7 +924,7 @@ function ExpensesView({
           <option value="">כל הקטגוריות</option>
           {categories.filter((category) => category.is_active).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select>
-        {hasExtraFilters && <button className="text-button" type="button" onClick={() => { setQuery(""); setCategoryFilter(""); }}>ניקוי חיפוש</button>}
+        {hasExtraFilters && <button className="text-button" type="button" onClick={() => { setQuery(""); setCategoryFilter(""); setKindFilter("all"); }}>ניקוי חיפוש</button>}
       </div>
 
       <div className="selection-toolbar">
@@ -935,6 +937,11 @@ function ExpensesView({
             {selectedIds.size > 0 && <><span className="small muted">{selectedIds.size} נבחרו</span><button className="danger-button" type="button" onClick={deleteSelected}>מחיקת ההוצאות שנבחרו</button></>}
           </>
         )}
+        <div className="kind-tabs" role="group" aria-label="סוג הוצאות">
+          {([["all", "הכל"], ["fixed", "קבועות"], ["other", "אחרות"]] as const).map(([value, label]) => (
+            <button key={value} type="button" className={kindFilter === value ? "active" : ""} aria-pressed={kindFilter === value} onClick={() => setKindFilter(value)}>{label}</button>
+          ))}
+        </div>
       </div>
 
       <div className="expense-list">
