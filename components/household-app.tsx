@@ -1273,11 +1273,30 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
     }
 
     const remoteHousehold: Household = { ...householdData, role: membership.role };
+    // Load every page: a plain limit would let future installments push older months out of the list.
+    const fetchAllExpenses = async (householdId: string) => {
+      const pageSize = 1000;
+      const rows: Expense[] = [];
+      for (let page = 0; page < 30; page += 1) {
+        const { data, error } = await supabase
+          .from("expenses")
+          .select("*, category:categories(*)")
+          .eq("household_id", householdId)
+          .is("deleted_at", null)
+          .order("expense_date", { ascending: false })
+          .order("id")
+          .range(page * pageSize, page * pageSize + pageSize - 1);
+        if (error) return { data: null, error };
+        rows.push(...((data ?? []) as Expense[]));
+        if (!data || data.length < pageSize) break;
+      }
+      return { data: rows, error: null };
+    };
     // General statistics count only up to the end of the current month, so future installments and fixed charges wait for their month.
     const statsCutoff = monthBounds(localTodayIso().slice(0, 7)).to;
-    const [{ data: remoteCategories }, { data: remoteExpenses }, { data: remoteDrafts }, { data: remoteSummary, error: summaryError }, { data: remoteYearlyTotals, error: yearlyTotalsError }] = await Promise.all([
+    const [{ data: remoteCategories }, { data: remoteExpenses, error: expensesError }, { data: remoteDrafts }, { data: remoteSummary, error: summaryError }, { data: remoteYearlyTotals, error: yearlyTotalsError }] = await Promise.all([
       supabase.from("categories").select("*").eq("household_id", remoteHousehold.id).order("sort_order"),
-      supabase.from("expenses").select("*, category:categories(*)").eq("household_id", remoteHousehold.id).is("deleted_at", null).order("expense_date", { ascending: false }).limit(500),
+      fetchAllExpenses(remoteHousehold.id),
       supabase.from("monthly_entry_drafts").select("id, draft_data, version, month, year").eq("household_id", remoteHousehold.id).eq("status", "draft").order("updated_at", { ascending: false }).limit(1),
       supabase.rpc("expense_summary", {
         p_household_id: remoteHousehold.id,
@@ -1293,7 +1312,12 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
     ]);
     setHousehold(remoteHousehold);
     setCategories((remoteCategories ?? []) as Category[]);
-    setExpenses((remoteExpenses ?? []) as Expense[]);
+    if (expensesError || !remoteExpenses) {
+      // Never show an empty list that looks like lost data when the load actually failed.
+      setAuthError("טעינת ההוצאות נכשלה. הנתונים לא נמחקו, נסו לרענן את הדף.");
+    } else {
+      setExpenses(remoteExpenses);
+    }
     const summaryRow = Array.isArray(remoteSummary) ? remoteSummary[0] as { total_amount?: number | string } | undefined : undefined;
     setAllTimeTotal(summaryError ? null : Number(summaryRow?.total_amount ?? 0));
     setYearlyTotals(yearlyTotalsError ? null : (remoteYearlyTotals ?? []).map((item: { year: number; total_amount: number | string; item_count: number | string }) => ({
