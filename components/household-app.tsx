@@ -1277,7 +1277,7 @@ export default function HouseholdApp({ supabaseConfigured, userId, userEmail, di
     const fetchAllExpenses = async (householdId: string) => {
       const pageSize = 1000;
       const rows: Expense[] = [];
-      for (let page = 0; page < 30; page += 1) {
+      for (let page = 0; page < 100; page += 1) {
         const { data, error } = await supabase
           .from("expenses")
           .select("*, category:categories(*)")
